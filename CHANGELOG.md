@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- `examples/wasm`: `nodesort_kv_u64` as a standalone, sequential WebAssembly module (no imports, no
+  threads), built with Emscripten by `examples/wasm/build.sh`.
+- `docs/motor`: the reaction–sedimentation engine demo. It sorts the radius of mass with nodesort
+  (WebAssembly) or `Array.sort`, with the same bit-identical result; the page falls back to
+  `Array.sort` if the module does not load.
+- `tests/motor`: Node tests of the demo's invariants and of the two radius paths, run in CI (job `motor`).
+
 ## [0.3.0]
 
 ### Added

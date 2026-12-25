@@ -171,3 +171,14 @@ jobs:
           -DNODESORT_BUILD_EXAMPLES=OFF -DNODESORT_INSTALL=OFF
       - run: cmake --build build --target fuzz_nodesort
       - run: ./build/fuzz/fuzz_nodesort -max_total_time=60 -max_len=300000
+
+  motor:
+    name: Motor de reacción–sedimentación (Node)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Invariants, nodesort equivalence and the r½ prediction
+        run: node tests/motor/run.js
