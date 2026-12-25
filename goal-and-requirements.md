@@ -76,6 +76,8 @@ memoria ni de hilos: no se podía confiar en él ni distribuirlo.
 - Clave-valor con claves `int32`, valores de tamaño distinto de 4 u 8 bytes (p. ej. complejos de
   16 bytes) y ordenación de `uint64`/`int64` sin valores.
 - Mantener las variantes v1/v2 del prototipo.
+- Hilos en WebAssembly: exigen SharedArrayBuffer y cabeceras COOP/COEP, que la demo del navegador no puede
+  servir en GitHub Pages. El build WASM es secuencial.
 
 ## Success Conditions
 
@@ -104,6 +106,9 @@ memoria ni de hilos: no se podía confiar en él ni distribuirlo.
   contra `qsort`.
 - **Distribución**: biblioteca estática y compartida, instalación con CMake (`find_package`) y
   pkg-config, paquetes `.deb`/`.rpm`, releases versionados (SemVer) con licencia MIT.
+- **Build WebAssembly secuencial** (`examples/wasm`): `nodesort_kv_u64` como módulo `.wasm` autocontenido,
+  sin imports, para ordenar desde un navegador. La demo del motor de reacción–sedimentación (`docs/motor`)
+  lo usa para el radio de media masa.
 
 ## Non-Functional Requirements
 

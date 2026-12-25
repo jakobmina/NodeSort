@@ -1,0 +1,1213 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Motor Reacción–Sedimentación</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE  work: an instrument plus its formal spec, in the author's own neon-on-night look
+   IDEA   a sedimentation column on a lab bench: the live field, its gauges, its logbook
+   PICTURE the 160×160 field itself, drawn large, with M(t) and A(t) traces beside it
+   COLOUR night #0f0f23 ground, ink #e8f6ff, cyan #00e5ff leads, magenta #ff4fd8 for the second trace, slate for dust
+   TYPE   IBM Plex Sans for text, IBM Plex Mono for readouts and equations
+   LAYOUT laptop: field left, gauges and controls right; phone: title, field, gauges, controls, then the spec */
+:root{color-scheme:dark;--bg:#0f0f23;--panel:#161838;--line:#2a2d5c;--ink:#e8f6ff;--muted:#9aa3c7;--cyan:#00e5ff;--mag:#ff4fd8;--dust:#56648f;--ok:#4be3a0;--bad:#ff6b6b}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(28px,4.2vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 6px;text-wrap:balance}
+.lede{color:var(--muted);margin:0 0 20px;max-width:70ch}
+.lede code,.mono,code{font-family:"IBM Plex Mono",ui-monospace,monospace}
+.first{display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.first{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start}}
+.field{position:relative;aspect-ratio:1;width:100%;max-width:640px;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#090a18}
+.field canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;touch-action:none;cursor:crosshair}
+.floor{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--cyan);opacity:.5}
+.hint{font-size:13px;color:var(--muted);margin:8px 0 0}
+.side{display:grid;gap:16px}
+.gauges{display:flex;flex-wrap:wrap;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.g{flex:1 1 9.5em;background:var(--panel);padding:10px 12px}
+.g b{display:block;font-size:13px;font-weight:400;color:var(--muted)}
+.g span{font:600 clamp(20px,2.4vw,26px)/1.2 "IBM Plex Mono",monospace;white-space:nowrap}
+.status{font-size:14px;margin:0;display:flex;gap:8px;align-items:baseline}
+.status span:last-child{flex:1}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none;transform:translateY(1px)}
+.charts{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.chart{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 12px 6px}
+.chart h3{font-size:14px;font-weight:600;margin:0}
+.fig{position:relative;height:110px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+svg text{font:13px "IBM Plex Mono",monospace;fill:var(--muted);paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select,input{font:600 15px "IBM Plex Sans",sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 14px;cursor:pointer}
+input{font:16px "IBM Plex Mono",monospace;width:8.5em;cursor:text}
+button:hover{border-color:var(--cyan)}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+button:active{transform:translateY(1px)}
+button[aria-pressed=true]{background:color-mix(in srgb,var(--cyan) 22%,var(--panel));border-color:var(--cyan)}
+button.primary{background:var(--cyan);color:#06111f;border-color:var(--cyan)}
+label.inline{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--muted)}
+.group{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:6px}
+.group>b{font-size:13px;font-weight:400;color:var(--muted);width:100%}
+details{border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+summary{cursor:pointer;padding:12px 14px;font-weight:600;min-height:44px}
+details>div{padding:0 14px 14px}
+pre{overflow-x:auto;background:#090a18;border:1px solid var(--line);border-radius:6px;padding:10px;font:13px/1.5 "IBM Plex Mono",monospace;max-height:260px;margin:0 0 10px;white-space:pre}
+.spec{border-top:1px solid var(--line)}
+.spec h2{font-size:clamp(24px,3vw,32px);line-height:1.1;letter-spacing:-.01em;margin:0 0 12px}
+.spec h3{font-size:18px;margin:28px 0 8px}
+.cols{display:grid;gap:28px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.eq{font:15px/1.7 "IBM Plex Mono",monospace;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--cyan);border-radius:6px;padding:12px 14px;overflow-x:auto;white-space:pre;margin:0}
+.spec p,.spec li{max-width:70ch}
+.spec ul{padding-left:1.2em}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:10px 10px;border-bottom:1px solid var(--line)}
+th{font-size:13px;font-weight:600;color:var(--muted)}
+td.lv{white-space:nowrap;font-family:"IBM Plex Mono",monospace}
+.tag{font:600 13px "IBM Plex Mono",monospace;padding:2px 8px;border-radius:999px;border:1px solid var(--line);white-space:nowrap}
+.tag.gas{color:var(--muted)}
+.tag.cristal{color:var(--cyan);border-color:var(--cyan)}
+.tag.solido{color:#06111f;background:var(--cyan);border-color:var(--cyan)}
+[hidden]{display:none!important}
+button:disabled{opacity:.45;cursor:not-allowed}
+.small{font-size:13px;color:var(--muted)}
+@media(max-width:600px){table{font-size:14px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--muted);font-size:13px;flex:none;width:6.5em}}
+@media(prefers-reduced-motion:reduce){button:active{transform:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<main>
+<section class="band"><div class="wrap">
+  <h1>Motor de reacción–sedimentación</h1>
+  <p class="lede">Versión formalizada del «Motor Cuántico»: <code>u(t+1) = G(L(u(t)))</code>. Una reacción local <code>L</code> que crea y destruye masa, y una gravedad <code>G</code> que solo la mueve, en cuatro variantes: la caída original, un intercambio por densidad con abajo fijo, una autogravedad donde «abajo» sale de la propia masa y, en G₃, esa misma gravedad con velocidad e inercia.</p>
+  <div class="first">
+    <div>
+      <div class="field"><canvas id="cv" width="160" height="160" aria-label="Campo u, 160 por 160 celdas"></canvas><div class="floor" id="floor"></div></div>
+      <p class="hint">Arrastra para perturbar el campo. Cian a magenta: celdas activas (u &gt; θ). Gris azulado: polvo (u ≤ θ). En G₂, el anillo blanco marca el mínimo de Φ. En G₃, las líneas blancas siguen a 10 partículas.</p>
+    </div>
+    <div class="side">
+      <div class="gauges">
+        <div class="g"><b>Paso t</b><span id="oT">0</span></div>
+        <div class="g"><b>Masa M = Σu</b><span id="oM">0</span></div>
+        <div class="g"><b>Activa A</b><span id="oA">0</span></div>
+        <div class="g"><b>Polvo D</b><span id="oD">0</span></div>
+        <div class="g"><b id="lE">Energía E</b><span id="oE">0</span></div>
+        <div class="g"><b id="lB">Flotación B</b><span id="oB">0</span></div>
+      </div>
+      <p class="status"><span class="dot" id="lyDot"></span><span id="lyTxt"></span></p>
+      <p class="status"><span class="dot" id="stDot"></span><span id="stTxt"></span></p>
+      <div class="charts">
+        <div class="chart"><h3 id="hE">Energía potencial E(t)</h3><div class="fig"><svg id="chE"></svg></div></div>
+        <div class="chart"><h3>Fracción activa A(t)</h3><div class="fig"><svg id="chA"></svg></div></div>
+        <div class="chart"><h3>Masa total M(t)</h3><div class="fig"><svg id="chM"></svg></div></div>
+        <div class="chart"><h3 id="hB">Flotación B(t)</h3><div class="fig"><svg id="chB"></svg></div></div>
+      </div>
+      <div class="group">
+        <b>Operadores (apaga uno para ver el otro aislado)</b>
+        <button id="tL" aria-pressed="false">L reacción</button>
+        <button id="tG" aria-pressed="true">G gravedad</button>
+        <label class="inline" for="gmode">Modo de G <select id="gmode">
+          <option value="0">G₀ caída al vacío (original)</option>
+          <option value="1">G₁ intercambio, abajo fijo</option>
+          <option value="2" selected>G₂ autogravedad</option>
+          <option value="3">G₃ inercia (partículas)</option>
+        </select></label>
+      </div>
+      <div class="group" id="g3box" hidden>
+        <b>Inercia (G₃): la masa vive en partículas con velocidad; L queda en pausa</b>
+        <button id="tK" aria-pressed="true">Exclusión</button>
+        <button id="tNu" aria-pressed="false">Fricción</button>
+        <label class="inline" for="omega">Giro inicial <select id="omega"><option value="0">sin giro</option><option value="0.08">lento</option><option value="0.16">rápido</option></select></label>
+        <br><button id="tRs" aria-pressed="false" disabled title="nodesort aún no se ha cargado">r½ con nodesort</button>
+        <button id="rsMeasure">Medir ambos</button>
+        <span class="small" id="rsInfo">r½ con Array.sort</span>
+      </div>
+      <div class="group">
+        <b>Tiempo</b>
+        <button id="pauseBtn">Pausar</button>
+        <button id="s1">+1 paso</button>
+        <button id="s100">+100</button>
+        <label class="inline" for="speed">Velocidad <select id="speed"><option value="1">1 paso/cuadro</option><option value="5">5 pasos/cuadro</option><option value="15">15 pasos/cuadro</option></select></label>
+      </div>
+      <div class="group">
+        <b>Condición inicial</b>
+        <label class="inline" for="seed">Semilla <input id="seed" type="number" inputmode="numeric" value="42"></label>
+        <button id="resetBtn" class="primary">Reiniciar</button>
+        <button id="newSeed">Semilla nueva</button>
+        <button id="clearBtn">Vaciar</button>
+      </div>
+      <div class="group">
+        <b>Registro reproducible (SHA-256 encadenado, JSONL)</b>
+        <button id="regBtn">Registrar estado</button>
+        <span class="small" id="regInfo">0 registros</span>
+      </div>
+      <details id="regBox"><summary>Ver registro JSONL</summary><div>
+        <pre id="regOut">(vacío)</pre>
+        <div class="controls"><button id="copyBtn">Copiar</button><button id="verBtn">Verificar cadena</button><span class="small" id="verOut"></span></div>
+      </div></details>
+    </div>
+  </div>
+</div></section>
+
+<section class="band spec"><div class="wrap">
+  <h2>El modelo formal</h2>
+  <div class="cols">
+    <div>
+      <h3>Estado y vecindad</h3>
+<pre class="eq">u_t ∈ [0,1]^(N×N),  N = 160 (fija, no depende de la pantalla)
+V(x) = 8 vecinos de Moore
+x periódico; arriba y abajo, paredes (u = 0 fuera)
+n(x) = #{ y ∈ V(x) : u(y) &gt; θ }
+m(x) = (1/8) Σ_{y∈V(x)} u(y)</pre>
+      <h3>L — reacción local (síncrona)</h3>
+<pre class="eq">          ⎧ min(1, u + α·m)   u &gt; θ,  n ∈ {2,3}
+          ⎪ κ·u               u &gt; θ,  n ∉ {2,3}
+L(u)(x) = ⎨ m                 u ≤ θ,  n = 3
+          ⎪ γ·m               u ≤ θ,  n ≠ 3,  m &gt; β
+          ⎩ u                 en otro caso</pre>
+      <h3>G₀ — caída al vacío (regla original)</h3>
+<pre class="eq">Por columna, barriendo de abajo hacia arriba:
+si u(y) &gt; θ  y  u(y+1) &lt; θ,  con probabilidad p:
+   u(y+1) ← u(y+1) + τ·u(y)
+   u(y)   ← (1−τ)·u(y)</pre>
+      <h3>G₁ y G₂ — intercambio por densidad</h3>
+<pre class="eq">Por paso: d al azar con |d|∞ ≤ R, d ≠ 0;  o al azar en {0,…,|d|²−1}
+a se empareja con a+d  si ⌊(a·d + o)/|d|²⌋ es par   (pares disjuntos)
+si (u(a) − u(a+d))·(Φ(a) − Φ(a+d)) &gt; 0, con prob. p:  u(a) ⇄ u(a+d)
+
+G₁:  Φ = h = N−1−y                      campo uniforme, abajo fijo
+G₂:  Φ = I·G_c·Iᵀ·u,  G_c = −(−Δ_D)⁻¹     ∇²Φ = u, Φ = 0 en el borde
+     malla 80×80 para Φ, I = interpolación bilineal
+
+u_{t+1} = G_ξ( L(u_t) ),  ξ desde mulberry32(semilla)</pre>
+      <h3>G₃ — inercia: partículas con velocidad</h3>
+<pre class="eq">Cada celda con masa es una partícula: m = u, v = Ω × (r − r_cm)
+ρ = depósito TSC de las partículas;  Φ: el mismo Poisson de G₂
+Exclusión:  U = 2K Σ_{i&lt;j} m_i m_j W(|r_i − r_j|)
+            W(r) = (4/πh²)(1 − r²/h²)³,  h = 2
+            en el continuo U = K∫ρ²  →  presión P = Kρ² (γ = 2)
+H = Σ ½ m v²  +  ½ Σ ρΦ  +  U
+Salto de rana (impulso–deriva–impulso), Δt = 0.01
+Paredes reflectantes; fricción opcional: v ← v/(1 + νΔt/2) por medio paso
+Al reiniciar en G₃, la siembra se recorta a un disco de radio 56</pre>
+      <div class="scroll"><table>
+        <thead><tr><th>Símbolo</th><th>Valor</th><th>Papel</th></tr></thead>
+        <tbody>
+          <tr><td class="lv">θ</td><td class="lv">0.1</td><td>umbral activo / polvo</td></tr>
+          <tr><td class="lv">α</td><td class="lv">0.1</td><td>crecimiento con 2–3 vecinos</td></tr>
+          <tr><td class="lv">κ</td><td class="lv">0.9</td><td>decaimiento por soledad o hacinamiento</td></tr>
+          <tr><td class="lv">β, γ</td><td class="lv">0.3, 0.3</td><td>activación débil por vecindad densa</td></tr>
+          <tr><td class="lv">p</td><td class="lv">0.7</td><td>probabilidad de caída o intercambio</td></tr>
+          <tr><td class="lv">τ</td><td class="lv">0.8</td><td>fracción de masa que cae (G₀)</td></tr>
+          <tr><td class="lv">R</td><td class="lv">2</td><td>alcance de los intercambios (G₁, G₂)</td></tr>
+          <tr><td class="lv">K, h</td><td class="lv">50, 2</td><td>rigidez y alcance de la exclusión (G₃)</td></tr>
+          <tr><td class="lv">Δt, ν</td><td class="lv">0.01, 0.5</td><td>paso de tiempo y fricción (G₃)</td></tr>
+        </tbody>
+      </table></div>
+      <p class="small">θ, α, κ, β, γ, p y τ son los del código original.</p>
+    </div>
+    <div>
+      <h3>Lo que se puede demostrar o medir</h3>
+      <ul>
+        <li><b>Toda G conserva la masa.</b> G₁ y G₂ son permutaciones: conservan M y además el histograma completo de valores de u (verificado tras 2000 pasos). G₀ mueve τ·u de una celda a otra: |ΔM|/M₀ ≤ 10⁻⁹.</li>
+        <li><b>Teorema de Lyapunov.</b> Con L apagada, la energía potencial nunca sube: E = Σ u·h en G₀ y G₁, W = ½ Σ u·Φ en G₂. Para G₂, si un paso hace los intercambios disjuntos D = Σ δ_k (e_b − e_a), entonces ΔW = Σ δ_k (Φ(b) − Φ(a)) + ½ Dᵀ G′ D. El primer término es negativo por la regla y el segundo ≤ 0 porque G′ = I G_c Iᵀ es semidefinida negativa. Medido: 0 subidas en 2000 pasos en los tres modos. La página lo comprueba en vivo.</li>
+        <li><b>G₂ no usa fuerza ni constante G.</b> Solo compara Φ entre pares; escalar Φ no cambia ninguna decisión. «Abajo» sale de dónde está la masa.</li>
+        <li><b>La flotación necesita exclusión.</b> Cada celda guarda un solo valor, así que lo denso solo baja si lo ligero sube. En G₀ la masa que cae se suma al polvo y nada flota.</li>
+        <li><b>Regímenes</b> (semilla 42):
+          <br>G₁ sola: capas horizontales, lo ligero arriba (B ≈ 0.18).
+          <br>G₂ sola: filamentos transitorios y luego un cuerpo compacto; W baja de −2.67×10⁵ a −1.19×10⁶, B ≈ 0.32.
+          <br>L+G₁: estable, A ≈ 0.37, el polvo flota (B ≈ 0.16).
+          <br>L+G₂: se repite el colapso por hacinamiento de G₀, ahora alrededor del centro emergente: A ≈ 0.03 en t = 4000.
+          <br>L+G₀: A ≈ 0.005 y ≈ 97 % de la masa como polvo en t ≈ 3000.</li>
+        <li><b>G₃ conserva lo que debe.</b> Sin fricción, H varía menos de 0.02 % en 2000 pasos (el salto de rana es simpléctico). L<sub>z</sub> varía ≈ 1 % sin exclusión; con exclusión y giro rápido puede perder más del 10 % en 3000 pasos, y pierde más cuanto más toca la nube las paredes. Con fricción, H no subió en ninguno de 4000 pasos. La página mide todo esto en vivo.</li>
+        <li><b>Predicción falsable de G₃.</b> Con exclusión y fricción el cuerpo debe asentarse en un polítropo n = 1 en 2D: equilibrio hidrostático Φ + 2Kρ = cte, de donde ∇²ρ = −ρ/(2K) y ρ ∝ J₀(r/√(2K)). Radio R = 2.405·√(2K) = 24.05 y radio de media masa r½ = 12.33, <b>sin importar la masa</b>. Medido: r½ = 11.91, 11.85 y 12.16 con masas 725, 1451 y 2902; con la masa mayor, el perfil coincide con J₀ al 2 %.</li>
+        <li><b>r½ con nodesort.</b> El radio de media masa se ordena con <code>nodesort</code> compilado a WebAssembly (secuencial) o con <code>Array.sort</code>, y da el mismo valor bit a bit. Las claves r² ≥ 0 viajan como bits u64, cuyo orden coincide con el numérico. Medido en Chromium: ≈ 2.3 ms frente a ≈ 0.2 ms por llamada; la huella de G₃ no cambia.</li>
+        <li><b>Sin exclusión nada sostiene el cuerpo.</b> Sin exclusión y con fricción, todas las partículas caen a un punto (r½ = 0). Sin fricción se atraviesan y rebotan como un gas sin colisiones; con giro se fragmentan en grumos.</li>
+        <li><b>Un artefacto descartado.</b> Con intercambios solo por ejes, G₂ se atascaba en una cruz: ordenar filas y columnas por separado no ordena en 2D. Por eso d se sortea en todas direcciones.</li>
+        <li><b>Huellas de referencia</b> (semilla 42, t = 500): pausa, reinicia, pulsa +100 cinco veces y registra. El SHA-256 del estado empieza con
+          <br>G₂ sola <code>491537430084</code> · L+G₂ <code>83834a192a97</code>
+          <br>L+G₁ <code>08be4a9017a1</code> · L+G₀ <code>bfa77b5a9f80</code>
+          <br>G₃ por defecto (exclusión, sin fricción ni giro), sobre las partículas: <code>711f2839325f</code>
+          <br><span class="small">Medida en Chromium, que coincide con un cálculo IEEE estricto hecho aparte en Python; Node 22 se desvía en el último bit y, como G₃ es caótico, da otra huella. G₂ y G₃ además usan Math.sin y Math.cos, que pueden variar entre motores.</span></li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>Clasificación en los tres niveles de correspondencia</h3>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Etiqueta</th><th>Qué hace el código</th><th>Nivel</th><th>Estado</th><th>Qué falta para subir</th></tr></thead>
+    <tbody>
+      <tr><td>«Cuántico»</td><td>Campo real con reglas de umbral; sin fase, superposición, interferencia ni evolución unitaria.</td><td class="lv">&lt; N1</td><td><span class="tag gas">gas</span></td><td>Ni la forma de iħ∂ψ/∂t = Hψ: haría falta un campo complejo ψ con evolución lineal y unitaria.</td></tr>
+      <tr><td>«Vórtices»</td><td>G₀–G₂ no tienen velocidad. G₃ sí: con giro inicial hay vorticidad real (ω = 2Ω en rotación rígida), pero puesta a mano; no emerge sola.</td><td class="lv">N2 en G₃</td><td><span class="tag cristal">cristal</span></td><td>En un fluido 2D sin viscosidad la vorticidad se conserva sobre cada partícula: para que nazcan vórtices haría falta viscosidad, choques o un fluido no barotrópico.</td></tr>
+      <tr><td>«Energía» (avgEnergy)</td><td>Lo que se conserva es Σu: masa o densidad. La energía real es la potencial E o W (G₀–G₂) o H = cinética + gravitatoria + exclusión (G₃), que sí se conserva.</td><td class="lv">N1</td><td><span class="tag gas">gas</span></td><td>Renombrar a densidad.</td></tr>
+      <tr><td>Fase «Conway»</td><td>Life de valores continuos: usa los conteos de B3/S23, con muerte gradual (κ) y nacimientos débiles si la vecindad es densa (m &gt; β).</td><td class="lv">N1</td><td><span class="tag cristal">cristal</span></td><td>Como física, solo comparte forma con reacción–difusión. Formalizable como autómata continuo con núcleo y función de crecimiento (familia SmoothLife/Lenia).</td></tr>
+      <tr><td>Gravedad original (G₀)</td><td>Advección vertical que conserva masa, con exclusión y velocidad constante p·τ celdas/paso.</td><td class="lv">N2</td><td><span class="tag cristal">cristal</span></td><td>Es sedimentación a velocidad terminal, no caída libre. Para N3: flujo de sedimentación obstaculizada tipo Kynch, J = v_s·u·(1−u)ⁿ.</td></tr>
+      <tr><td>Autogravedad (G₂)</td><td>Φ resuelve ∇²Φ = ρ con la masa del campo; la masa baja por intercambios hacia menor Φ.</td><td class="lv">N3 / N2</td><td><span class="tag cristal">cristal</span></td><td>N3 en el potencial: es la ecuación de Newton, pero en 2D (fuerza ∝ 1/r, no 1/r²), con paredes Φ = 0 que no son físicas y un suavizado de 2 celdas. N2 en la dinámica: sin inercia ni momento, es descenso de energía sobreamortiguado. Para órbitas y rebotes faltan velocidad y momento.</td></tr>
+      <tr><td>Flotación (G₁, G₂)</td><td>Cada intercambio es un desplazamiento a volumen fijo: lo denso baja, lo ligero sube y la energía baja exactamente lo que dice la regla.</td><td class="lv">N3</td><td><span class="tag cristal">cristal</span></td><td>Coincide con Arquímedes como mínimo de energía potencial con volumen fijo. Faltan un campo de presión explícito y tiempos físicos: la cinética es estocástica. G₃ añade ambos.</td></tr>
+      <tr><td>Inercia (G₃)</td><td>Euler barotrópico (P = Kρ²) más Poisson, resuelto con partículas y salto de rana. La exclusión es presión: una repulsión de corto alcance entre masas.</td><td class="lv">N3</td><td><span class="tag solido">sólido</span></td><td>Mismas ecuaciones, dimensiones e interpretación, y una predicción verificada (radio J₀ independiente de la masa, a menos de 4 %). Sigue siendo gravedad 2D en caja con paredes, y la exclusión es clásica: modela la rigidez que en la materia real dan Pauli y la repulsión eléctrica, no Pauli en sí.</td></tr>
+    </tbody>
+  </table></div>
+  <p class="small">Estado según tu escala de fases: gas para lo que aún no alcanza N1 o es coincidencia de nombre; cristal para lo que esta formalización mueve hacia sólido; sólido para lo que ya cumple N3 con una predicción verificada.</p>
+</div></section>
+</main>
+
+<script type="application/wasm-base64" id="nodesort-wasm">
+AGFzbQEAAAABGgVgAn9/AGABfwBgAX8Bf2ADf39/AX9gAAF/Aw8OAAAAAQECAQMCAQIBBAAEBQFw
+AQYGBQYBAYICggIGCAF/AUGAkAQLB5MBCAZtZW1vcnkCAAZtYWxsb2MACARmcmVlAAkZX19pbmRp
+cmVjdF9mdW5jdGlvbl90YWJsZQEAFG5vZGVzb3J0X3dhc21fa3ZfdTY0AAcIc2V0VGhyZXcADRlf
+ZW1zY3JpcHRlbl9zdGFja19yZXN0b3JlAAscZW1zY3JpcHRlbl9zdGFja19nZXRfY3VycmVudAAM
+CQsBAEEBCwUEAAECBQwBCAq6ag6tCgIdfwV+IwBBgAhrIhEkACAAKQMoISIgACkDICEgIAApAxgh
+ISAAKAIAIRIgACgCECECIAAoAjQhAyAAKAI8IAFBDXRqIgZBAEGAwAD8CwAgASACIAMgAiADbiIH
+bGsiA0kiAiAHaiETIBIgASAHbCABIAMgAhtqIghBA3RqIRggByAIaiACaiIZIAhGIh1FBEAgBkGA
+OGohFCAGQYAwaiEVIAZBgChqIQogBkGAIGohBSAGQYAYaiEEIAZBgBBqIQcgBkGACGohAgNAIAYg
+ISAYIAlBA3RqKQMAIh9CP4cgIIOFIB+FICJCACAfQv///////////wCDQoCAgICAgID4/wBWG4Qi
+H6ciC0H/AXFBAnRqIgMgAygCAEEBajYCACACIAtBBnZB/AdxaiIDIAMoAgBBAWo2AgAgByALQQ52
+QfwHcWoiAyADKAIAQQFqNgIAIAQgC0EWdkH8B3FqIgMgAygCAEEBajYCACAFIB9CIIinQf8BcUEC
+dGoiAyADKAIAQQFqNgIAIAogH0IoiKdB/wFxQQJ0aiIDIAMoAgBBAWo2AgAgFSAfQjCIp0H/AXFB
+AnRqIgMgAygCAEEBajYCACAUIB9COIinQQJ0aiIDIAMoAgBBAWo2AgAgCUEBaiIJIBNHDQALCyAA
+QewAaiIOEAYgAUUEQCAAEAMLIA4QBgJAIAAoAmhFDQAgAEHIAGohHiAAKAIEIQIgAUEKdCEaIAFB
+DXQhBiASIQMDQCACIQcgACgCQCAaaiEFIB4gD0ECdGooAgAhFgJAIA9FBEAgBSAAKAI8IAZqIBZB
+CnRqQYAI/AoAAAwBCyAFQQBBgAj8CwAgCCAZTw0AIBZBA3StISEgCCECA0AgBSAAKQMYIAApAyAg
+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
+AgwgAiADNgIIQRghAEEIIQFBAAshBiABIANqIAQ2AgAgAyACNgIMIAAgA2ogBjYCAEGgDEGgDCgC
+AEEBayIAQX8gABs2AgALC04CAX8BfgJAQfgLKAIAIgGtIACtQgd8Qvj///8fg3wiAkL/////D1gE
+QCACpyIAPwBBEHRNDQELQfwLQTA2AgBBfw8LQfgLIAA2AgAgAQsGACAAJAALBAAjAAscAEHwDygC
+AEUEQEH0DyABNgIAQfAPIAA2AgALCwvpAggAQYAIC2oC/wAEZAAgAAAE//8QAAEAAQABAP//Af8B
+//////8B/wH/Af8B/wH/Af8B/wH//////wr/IAD//wP/Af8E/x4AAAEF//////9jAAAIYwDoAwIA
+AAD//////wAAAAH/Af//////////////AEH5CAsBBABBhgkLRAH/Af//////AAEgAAQAgAAACP//
+Af8B////////////Bv8H/wj/Cf//////vAK8AgEA//8BAAEA//8AAP//////////AEHaCQsBFABB
++gkLHv//AQAK////////////Af8B/wAAAAAAAAH/Af8B/wBBqgoLSAH/AAAAAAAAAf8B/wEAAAAB
+AAAAAf//////AAAAAAH///8AAAAA/////////////ygACv//////AQAK/////wD//////////wBB
+1gsLIAH/Af///wEA//////////////////8K//////8M/w3/AEH5CwsCCAE=
+</script>
+<script>
+// ===== Núcleo del Motor de Reacción–Sedimentación v1.2 (sin DOM) =====
+// Estado: u ∈ [0,1]^(N×N), índice k = y*N + x (y=0 arriba, y=N-1 piso).
+// Paso: u(t+1) = G_ξ( L(u(t)) ), con tres variantes de G:
+//   G0 caída al vacío (original) · G1 intercambio por densidad, abajo fijo · G2 autogravedad, abajo emergente
+//   G3 inercia: partículas con velocidad bajo autogravedad + exclusión (presión γ=2), salto de rana
+
+const P = Object.freeze({
+  N: 160,       // lado de la malla (fijo: no depende de la pantalla)
+  theta: 0.1,   // θ  umbral activo / polvo
+  kappa: 0.9,   // κ  decaimiento por soledad o hacinamiento
+  alpha: 0.1,   // α  crecimiento con 2–3 vecinos
+  beta: 0.3,    // β  umbral de media vecinal para activación débil
+  gamma: 0.3,   // γ  factor de activación débil
+  p: 0.7,       // p  probabilidad de caída / intercambio por paso
+  tau: 0.8,     // τ  fracción de masa transferida al caer (solo G0)
+  fill: 0.3,    // fracción inicial de celdas no nulas
+  M2: 80,       // malla gruesa del potencial Φ (solo G2)
+  R: 2,         // alcance de los intercambios: |d|∞ ≤ R (G1 y G2)
+  K: 50,        // rigidez de la exclusión en G3: U = K∫ρ² (P = Kρ²)
+  h: 2,         // radio del núcleo de exclusión W(r) en G3
+  dt: 0.01,     // paso de tiempo de G3
+  nu: 0.5,      // fricción de G3 (cuando está activa)
+  disk: 56      // radio del disco inicial de G3 al reiniciar
+});
+
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function createSim(seed, gmode) {
+  const N = P.N;
+  const sim = {
+    seed: seed >>> 0, t: 0, perturbed: false, gmode: gmode ?? 0,
+    u: new Float32Array(N * N), v: new Float32Array(N * N),
+    phi: new Float64Array(N * N), phiValid: false, phiMin: 0, phiMax: 0, phiArgMin: 0,
+    rng: null, brushRng: null,
+    part: null, useK: true, useNu: false, omega: 0
+  };
+  resetSim(sim, true);
+  return sim;
+}
+
+// Reinicia el generador con la semilla; random=true siembra el campo inicial.
+function resetSim(sim, random) {
+  const N = P.N, u = sim.u;
+  sim.rng = mulberry32(sim.seed);
+  sim.brushRng = mulberry32(sim.seed ^ 0x9E3779B9);
+  sim.t = 0; sim.perturbed = false; sim.phiValid = false;
+  for (let k = 0; k < N * N; k++) {
+    if (random) { const a = sim.rng(); u[k] = a < P.fill ? sim.rng() : 0; }
+    else u[k] = 0;
+  }
+  if (sim.gmode === 3) {
+    if (random) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const dx = x + 0.5 - N / 2, dy = y + 0.5 - N / 2; if (dx * dx + dy * dy > P.disk * P.disk) u[y * N + x] = 0; }
+    enterG3(sim);
+  } else sim.part = null;
+}
+
+// L: regla local de reacción (tipo Life de valores continuos).
+// Vecindad de Moore; x periódico, y con paredes (fuera de la malla u = 0).
+function applyL(u, v) {
+  const N = P.N, th = P.theta;
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      let n = 0, s = 0;
+      for (let dy = -1; dy <= 1; dy++) {
+        const yy = y + dy;
+        if (yy < 0 || yy >= N) continue;
+        const row = yy * N;
+        for (let dx = -1; dx <= 1; dx++) {
+          if (dx === 0 && dy === 0) continue;
+          const xx = (x + dx + N) % N;
+          const w = u[row + xx];
+          if (w > th) n++;
+          s += w;
+        }
+      }
+      const m = s / 8, k = y * N + x, c = u[k];
+      let r = c;
+      if (c > th) {
+        r = (n === 2 || n === 3) ? Math.min(1, c + P.alpha * m) : P.kappa * c;
+      } else if (n === 3) {
+        r = m;
+      } else if (m > P.beta) {
+        r = P.gamma * m;
+      }
+      v[k] = r;
+    }
+  }
+}
+
+// G0: caída al vacío con exclusión (regla original). Conserva Σu.
+function applyG(v, rng) {
+  const N = P.N, th = P.theta;
+  for (let x = 0; x < N; x++) {
+    for (let y = N - 2; y >= 0; y--) {
+      const k = y * N + x, kb = k + N;
+      if (v[k] > th && v[kb] < th && rng() < P.p) {
+        const w = v[k];
+        v[kb] += P.tau * w;
+        v[k] = (1 - P.tau) * w;
+      }
+    }
+  }
+}
+
+// Intercambio por densidad (G1 y G2): emparejamiento de Margolus generalizado.
+// Por paso se sortea d (|d|∞ ≤ R, d ≠ 0) y un desfase entero o ∈ [0,|d|²); la celda a se empareja
+// con a+d si ⌊(a·d + o)/|d|²⌋ es par. Cada celda entra en a lo sumo un par (emparejamiento disjunto).
+// Si la celda más densa está en mayor potencial, intercambian con probabilidad p. Es una permutación.
+function applyExchange(sim, phi) {
+  const N = P.N, R = P.R, u = sim.u, rng = sim.rng;
+  let dx, dy;
+  do { dx = Math.floor(rng() * (2 * R + 1)) - R; dy = Math.floor(rng() * (2 * R + 1)) - R; } while (!dx && !dy);
+  const d2 = dx * dx + dy * dy, o = Math.floor(rng() * d2);
+  const y0 = Math.max(0, -dy), y1 = Math.min(N, N - dy), x0 = Math.max(0, -dx), x1 = Math.min(N, N - dx);
+  let swaps = 0;
+  for (let y = y0; y < y1; y++) {
+    for (let x = x0; x < x1; x++) {
+      if (Math.floor((x * dx + y * dy + o) / d2) & 1) continue;
+      const a = y * N + x, b = a + dy * N + dx;
+      if ((u[a] - u[b]) * (phi[a] - phi[b]) > 0 && rng() < P.p) { const w = u[a]; u[a] = u[b]; u[b] = w; swaps++; }
+    }
+  }
+  return swaps;
+}
+
+// Potencial externo uniforme de G1: h = altura (N−1−y)
+const HPOT = (() => { const N = P.N, h = new Float64Array(N * N); for (let y = 0; y < N; y++) h.fill(N - 1 - y, y * N, (y + 1) * N); return h; })();
+
+// ---- Potencial Φ para G2: Poisson discreto ∇²Φ = ρ en caja con Φ = 0 en el borde ----
+// Φ = I · G_c · Iᵀ · u, con G_c = −(−Δ_D)⁻¹ en malla M2×M2 (definida negativa)
+// e I la interpolación bilineal N ← M2 (Iᵀ es la restricción). Así G' = I G_c Iᵀ es
+// simétrica semidefinida negativa: base del teorema de Lyapunov de G2.
+const POT = (() => {
+  const N = P.N, M = P.M2;
+  const i0 = new Int32Array(N), i1 = new Int32Array(N), w0 = new Float64Array(N), w1 = new Float64Array(N);
+  for (let j = 0; j < N; j++) {
+    const qq = (j + 0.5) * M / N - 0.5;
+    if (qq <= 0) { i0[j] = 0; i1[j] = 0; w0[j] = 1; w1[j] = 0; }
+    else if (qq >= M - 1) { i0[j] = M - 1; i1[j] = M - 1; w0[j] = 1; w1[j] = 0; }
+    else { const a = Math.floor(qq), f = qq - a; i0[j] = a; i1[j] = a + 1; w0[j] = 1 - f; w1[j] = f; }
+  }
+  const S = new Float64Array(M * M), LAM = new Float64Array(M * M), lam1 = new Float64Array(M);
+  const c = Math.sqrt(2 / (M + 1));
+  for (let j = 0; j < M; j++) {
+    lam1[j] = 2 - 2 * Math.cos(Math.PI * (j + 1) / (M + 1));
+    for (let k = 0; k < M; k++) S[j * M + k] = c * Math.sin(Math.PI * (j + 1) * (k + 1) / (M + 1));
+  }
+  for (let k = 0; k < M; k++) for (let l = 0; l < M; l++) LAM[k * M + l] = lam1[k] + lam1[l];
+  return { N, M, i0, i1, w0, w1, S, LAM,
+    tmpA: new Float64Array(N * M), tmpB: new Float64Array(M * N),
+    r: new Float64Array(M * M), t1: new Float64Array(M * M) };
+})();
+
+function mm(A, B, out, M) {
+  out.fill(0);
+  for (let i = 0; i < M; i++) {
+    const ri = i * M;
+    for (let j = 0; j < M; j++) {
+      const a = A[ri + j]; if (a === 0) continue;
+      const rj = j * M;
+      for (let k = 0; k < M; k++) out[ri + k] += a * B[rj + k];
+    }
+  }
+}
+
+function solvePhi(u, phi) {
+  const { N, M, i0, i1, w0, w1, S, LAM, tmpA, tmpB, r, t1 } = POT;
+  // restricción ρ_c = Iᵀ u (separable)
+  tmpA.fill(0);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const val = u[y * N + x]; if (val === 0) continue;
+    tmpA[y * M + i0[x]] += w0[x] * val; tmpA[y * M + i1[x]] += w1[x] * val;
+  }
+  r.fill(0);
+  for (let y = 0; y < N; y++) {
+    const ra = i0[y] * M, rb = i1[y] * M, a = w0[y], b = w1[y], ry = y * M;
+    for (let J = 0; J < M; J++) { const val = tmpA[ry + J]; r[ra + J] += a * val; r[rb + J] += b * val; }
+  }
+  // Φ_c = −S (Ŝρ / Λ) S  con S ortogonal y simétrica (transformada seno)
+  mm(S, r, t1, M); mm(t1, S, r, M);
+  for (let k = 0; k < M * M; k++) r[k] = -r[k] / LAM[k];
+  mm(S, r, t1, M); mm(t1, S, r, M);
+  // interpolación Φ = I Φ_c
+  for (let I = 0; I < M; I++) for (let x = 0; x < N; x++)
+    tmpB[I * N + x] = w0[x] * r[I * M + i0[x]] + w1[x] * r[I * M + i1[x]];
+  for (let y = 0; y < N; y++) {
+    const ra = i0[y] * N, rb = i1[y] * N, a = w0[y], b = w1[y], ry = y * N;
+    for (let x = 0; x < N; x++) phi[ry + x] = a * tmpB[ra + x] + b * tmpB[rb + x];
+  }
+}
+
+function ensurePhi(sim) {
+  if (sim.phiValid) return;
+  solvePhi(sim.u, sim.phi);
+  let mn = Infinity, mx = -Infinity, am = 0;
+  for (let k = 0; k < sim.phi.length; k++) { const f = sim.phi[k]; if (f < mn) { mn = f; am = k; } if (f > mx) mx = f; }
+  sim.phiMin = mn; sim.phiMax = mx; sim.phiArgMin = am; sim.phiValid = true;
+}
+
+// G2: autogravedad. Mismo intercambio que G1, pero con el potencial Φ que genera la propia masa.
+function applyG2(sim) {
+  ensurePhi(sim);
+  const swaps = applyExchange(sim, sim.phi);
+  if (swaps) sim.phiValid = false;
+  return swaps;
+}
+
+// ---- G3: inercia. Partículas con masa y velocidad ----
+// Gravedad partícula–malla: ρ = depósito TSC, Φ del mismo Poisson de G2, fuerza = −Σ Φ_c ∇w_c (gradiente exacto de W).
+// Exclusión por pares: U = 2K Σ_{i<j} m_i m_j W(r_ij), W(r) = (4/πh²)(1 − r²/h²)³ → en el continuo U = K∫ρ².
+// Fuerzas centrales: conservan el momento angular (salvo la malla de la gravedad y las paredes).
+const G3K = (() => { const h = P.h, HC = Math.ceil(P.N / h), WN = 4 / (Math.PI * h * h);
+  return { h, h2: h * h, HC, WN, TX: new Float64Array(7), TY: new Float64Array(7), head: new Int32Array(HC * HC) }; })();
+function tsc(xx, o) { const i = Math.floor(xx), d = xx - (i + 0.5);
+  o[0] = i; o[1] = 0.5 * (0.5 - d) * (0.5 - d); o[2] = 0.75 - d * d; o[3] = 0.5 * (0.5 + d) * (0.5 + d); o[4] = -(0.5 - d); o[5] = -2 * d; o[6] = 0.5 + d; }
+
+function makePart(n) {
+  return { n, x: new Float64Array(n), y: new Float64Array(n), vx: new Float64Array(n), vy: new Float64Array(n), m: new Float64Array(n),
+    ax: new Float64Array(n), ay: new Float64Array(n), next: new Int32Array(n), U: 0, fresh: false };
+}
+function growPart(S, extra) {
+  const T = makePart(S.n + extra);
+  for (const k of ['x', 'y', 'vx', 'vy', 'm']) T[k].set(S[k]);
+  T.n = S.n; return T;
+}
+// Convierte el campo u en partículas (una por celda con masa), con giro rígido Ω alrededor del centro de masa.
+function enterG3(sim) {
+  const N = P.N, u = sim.u; let n = 0;
+  for (let k = 0; k < N * N; k++) if (u[k] > 0) n++;
+  const S = makePart(n); let i = 0, M = 0, cx = 0, cy = 0;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const w = u[y * N + x]; if (!(w > 0)) continue;
+    S.x[i] = Math.min(N - 1.000001, Math.max(1, x + 0.5)); S.y[i] = Math.min(N - 1.000001, Math.max(1, y + 0.5));
+    S.m[i] = w; M += w; cx += w * S.x[i]; cy += w * S.y[i]; i++;
+  }
+  if (M > 0) { cx /= M; cy /= M; }
+  for (let j = 0; j < n; j++) { S.vx[j] = -sim.omega * (S.y[j] - cy); S.vy[j] = sim.omega * (S.x[j] - cx); }
+  sim.part = S; accelG3(sim);
+}
+function addParticles(sim, cells) { // cells: [[k, masa], ...] partículas nuevas en reposo
+  if (!cells.length) return;
+  const N = P.N; let S = growPart(sim.part, cells.length);
+  for (const [k, w] of cells) { const j = S.n++; S.x[j] = Math.min(N - 1.000001, Math.max(1, k % N + 0.5)); S.y[j] = Math.min(N - 1.000001, Math.max(1, Math.floor(k / N) + 0.5)); S.m[j] = w; }
+  sim.part = S; accelG3(sim);
+}
+
+function accelG3(sim) {
+  const N = P.N, S = sim.part, n = S.n, rho = sim.phiRho || (sim.phiRho = new Float64Array(N * N)), phi = sim.phi;
+  const { TX, TY } = G3K;
+  rho.fill(0);
+  for (let j = 0; j < n; j++) { tsc(S.x[j], TX); tsc(S.y[j], TY); const m = S.m[j];
+    for (let q = 0; q < 3; q++) { const row = (TY[0] - 1 + q) * N + TX[0] - 1, wq = TY[1 + q] * m; rho[row] += TX[1] * wq; rho[row + 1] += TX[2] * wq; rho[row + 2] += TX[3] * wq; } }
+  solvePhi(rho, phi);
+  for (let j = 0; j < n; j++) { tsc(S.x[j], TX); tsc(S.y[j], TY); let gx = 0, gy = 0;
+    for (let q = 0; q < 3; q++) { const row = (TY[0] - 1 + q) * N + TX[0] - 1;
+      for (let r = 0; r < 3; r++) { const f = phi[row + r]; gx += f * TX[4 + r] * TY[1 + q]; gy += f * TX[1 + r] * TY[4 + q]; } }
+    S.ax[j] = -gx; S.ay[j] = -gy; }
+  S.U = 0;
+  if (sim.useK) {
+    const { h, h2, HC, WN, head } = G3K, next = S.next, K = P.K; head.fill(-1);
+    for (let j = 0; j < n; j++) { const c = Math.floor(S.y[j] / h) * HC + Math.floor(S.x[j] / h); next[j] = head[c]; head[c] = j; }
+    let U = 0;
+    for (let cy = 0; cy < HC; cy++) for (let cx = 0; cx < HC; cx++) {
+      for (let i = head[cy * HC + cx]; i !== -1; i = next[i]) {
+        const xi = S.x[i], yi = S.y[i], mi = S.m[i];
+        for (let dy = 0; dy <= 1; dy++) { const yy = cy + dy; if (yy >= HC) continue;
+          for (let dx = -1; dx <= 1; dx++) { if (dy === 0 && dx < 0) continue; const xx = cx + dx; if (xx < 0 || xx >= HC) continue;
+            for (let j = (dy === 0 && dx === 0) ? next[i] : head[yy * HC + xx]; j !== -1; j = next[j]) {
+              const rx = xi - S.x[j], ry = yi - S.y[j], r2 = rx * rx + ry * ry; if (r2 >= h2) continue;
+              const q = 1 - r2 / h2, mj = S.m[j], f = 12 * K * WN * q * q / h2; // −2K·(dW/dr)/r
+              U += 2 * K * mi * mj * WN * q * q * q;
+              S.ax[i] += f * mj * rx; S.ay[i] += f * mj * ry; S.ax[j] -= f * mi * rx; S.ay[j] -= f * mi * ry; } } } } }
+    S.U = U;
+  }
+  for (let k = 0; k < N * N; k++) sim.u[k] = rho[k];
+  sim.phiValid = false; S.fresh = true;
+}
+
+function reflectG3(S, j) { const lo = 1, hi = P.N - 1.000001;
+  if (S.x[j] < lo) { S.x[j] = 2 * lo - S.x[j]; S.vx[j] = -S.vx[j]; } else if (S.x[j] > hi) { S.x[j] = 2 * hi - S.x[j]; S.vx[j] = -S.vx[j]; }
+  if (S.y[j] < lo) { S.y[j] = 2 * lo - S.y[j]; S.vy[j] = -S.vy[j]; } else if (S.y[j] > hi) { S.y[j] = 2 * hi - S.y[j]; S.vy[j] = -S.vy[j]; } }
+
+// Salto de rana kick–drift–kick (simpléctico). Fricción opcional: v ← v/(1 + νΔt/2) en cada medio paso.
+function stepG3(sim) {
+  const S = sim.part, dt = P.dt, f = sim.useNu ? 1 / (1 + P.nu * dt / 2) : 1;
+  if (!S.fresh) accelG3(sim);
+  for (let j = 0; j < S.n; j++) {
+    S.vx[j] = S.vx[j] * f + 0.5 * dt * S.ax[j]; S.vy[j] = S.vy[j] * f + 0.5 * dt * S.ay[j];
+    S.x[j] += dt * S.vx[j]; S.y[j] += dt * S.vy[j]; reflectG3(S, j);
+  }
+  accelG3(sim);
+  for (let j = 0; j < S.n; j++) { S.vx[j] = (S.vx[j] + 0.5 * dt * S.ax[j]) * f; S.vy[j] = (S.vy[j] + 0.5 * dt * S.ay[j]) * f; }
+}
+
+// ---- Ordenación para r½: nodesort (WASM) o Array.sort, con el mismo resultado bit a bit ----
+// sort(key, w, n) ordena ambos arrays por key ascendente, estable (empates en orden de entrada).
+// Con nodesort, key = r² ≥ +0 viaja como bits u64: para doubles no negativos ese orden es el numérico.
+const sortArray = (key, w, n) => {
+  const ord = Array.from({ length: n }, (_, j) => j).sort((a, b) => key[a] - key[b]);
+  const k2 = Float64Array.from(ord, (j) => key[j]), w2 = Float64Array.from(ord, (j) => w[j]);
+  key.set(k2); w.set(w2);
+};
+const RSORT = {
+  wasm: null,     // ordenación con nodesort.wasm, si cargó
+  useWasm: false, // interruptor: true = nodesort (solo si hay WASM)
+  get name() { return this.useWasm && this.wasm ? 'nodesort (WASM)' : 'Array.sort'; },
+  sort(key, w, n) {
+    if (this.useWasm && this.wasm) {
+      try { this.wasm(key, w, n); return; }
+      catch (e) { this.wasm = null; this.useWasm = false; } // nodesort no dejó nada escrito: se cae a Array.sort
+    }
+    sortArray(key, w, n);
+  }
+};
+// exp: exports de nodesort.wasm (malloc, free, memory, nodesort_wasm_kv_u64).
+function useWasmRadiusSort(exp) {
+  RSORT.wasm = (key, w, n) => {
+    const bytes = n * 8, pk = exp.malloc(bytes), pv = exp.malloc(bytes);
+    try {
+      new Uint8Array(exp.memory.buffer, pk, bytes).set(new Uint8Array(key.buffer, key.byteOffset, bytes));
+      new Uint8Array(exp.memory.buffer, pv, bytes).set(new Uint8Array(w.buffer, w.byteOffset, bytes));
+      if (exp.nodesort_wasm_kv_u64(pk, pv, n) !== 0) throw new Error('nodesort');
+      key.set(new Float64Array(exp.memory.buffer, pk, n)); w.set(new Float64Array(exp.memory.buffer, pv, n));
+    } finally { exp.free(pk); exp.free(pv); }
+  };
+  RSORT.useWasm = true;
+}
+// Tiempo medio (ms) de g3stats con r½, por backend, para mostrarlo en la página.
+const RBENCH = {};
+
+// H = cinética + gravitatoria + exclusión; Lz alrededor del centro de masa; r½ = radio de media masa
+function g3stats(sim, withRadius) {
+  const N = P.N, S = sim.part, rho = sim.phiRho, phi = sim.phi;
+  let kin = 0, M = 0, cx = 0, cy = 0, W = 0;
+  for (let j = 0; j < S.n; j++) { const m = S.m[j]; kin += 0.5 * m * (S.vx[j] * S.vx[j] + S.vy[j] * S.vy[j]); M += m; cx += m * S.x[j]; cy += m * S.y[j]; }
+  for (let k = 0; k < N * N; k++) W += 0.5 * rho[k] * phi[k];
+  if (M > 0) { cx /= M; cy /= M; }
+  let Lz = 0, rh = 0;
+  for (let j = 0; j < S.n; j++) Lz += S.m[j] * ((S.x[j] - cx) * S.vy[j] - (S.y[j] - cy) * S.vx[j]);
+  if (withRadius && S.n) {
+    const n = S.n, key = new Float64Array(n), w = new Float64Array(n);
+    for (let j = 0; j < n; j++) { key[j] = (S.x[j] - cx) ** 2 + (S.y[j] - cy) ** 2; w[j] = S.m[j]; }
+    RSORT.sort(key, w, n);
+    let acc = 0; for (let j = 0; j < n; j++) { acc += w[j]; if (acc >= M / 2) { rh = Math.sqrt(key[j]); break; } }
+  }
+  return { kin, W, U: S.U, H: kin + W + S.U, Lz, rh, M };
+}
+
+function step(sim, useL, useG) {
+  if (sim.gmode === 3) { if (useG) stepG3(sim); sim.t++; return; }
+  if (useL) { applyL(sim.u, sim.v); const tmp = sim.u; sim.u = sim.v; sim.v = tmp; sim.phiValid = false; }
+  if (useG) {
+    if (sim.gmode === 2) applyG2(sim);
+    else { if (sim.gmode === 1) applyExchange(sim, HPOT); else applyG(sim.u, sim.rng); sim.phiValid = false; }
+  }
+  sim.t++;
+}
+
+// Energía potencial del modo: G0/G1 → E = Σ u·h (h = altura); G2 → W = ½ Σ u·Φ
+function energy(sim) {
+  const N = P.N, u = sim.u;
+  if (sim.gmode === 3) return g3stats(sim, false).H;
+  let E = 0;
+  if (sim.gmode === 2) { ensurePhi(sim); const phi = sim.phi; for (let k = 0; k < N * N; k++) E += u[k] * phi[k]; return E / 2; }
+  for (let y = 0; y < N; y++) { const h = N - 1 - y, row = y * N; for (let x = 0; x < N; x++) E += u[row + x] * h; }
+  return E;
+}
+
+function observables(sim) {
+  const N = P.N, u = sim.u, th = P.theta, g2 = sim.gmode === 2;
+  if (sim.gmode === 3) {
+    let M = 0, active = 0, dust = 0, my = 0;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const w = u[y * N + x]; M += w; my += w * y; if (w > th) active++; else dust += w; }
+    const t0 = performance.now(), g = g3stats(sim, true), dt = performance.now() - t0, name = RSORT.name;
+    RBENCH[name] = RBENCH[name] == null ? dt : RBENCH[name] * 0.9 + dt * 0.1; // media móvil por backend
+    return { t: sim.t, M, A: active / (N * N), D: M > 0 ? dust / M : 0, ycm: M > 0 ? my / M / (N - 1) : 0, E: g.H, B: g.rh, Lz: g.Lz };
+  }
+  if (g2) ensurePhi(sim);
+  let M = 0, active = 0, dust = 0, my = 0, pa = 0, pd = 0, ma = 0;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const k = y * N + x, w = u[k], pot = g2 ? sim.phi[k] : N - 1 - y;
+    M += w; my += w * y;
+    if (w > th) { active++; ma += w; pa += w * pot; } else { dust += w; pd += w * pot; }
+  }
+  const range = g2 ? (sim.phiMax - sim.phiMin) || 1 : N - 1;
+  return {
+    t: sim.t,
+    M: M,                              // masa total Σu
+    A: active / (N * N),               // fracción activa (u > θ)
+    D: M > 0 ? dust / M : 0,           // fracción de masa en polvo (u ≤ θ)
+    ycm: M > 0 ? my / M / (N - 1) : 0, // centro de masa vertical, 0 = techo, 1 = piso
+    E: energy(sim),                    // energía potencial del modo de G
+    B: (ma > 0 && dust > 0) ? (pd / dust - pa / ma) / range : 0 // flotación: >0 si el polvo está en mayor potencial
+  };
+}
+
+// Pincel: perturbación externa (rompe la reproducibilidad de la corrida).
+function paint(sim, cx, cy, radius) {
+  const N = P.N, u = sim.u, g3 = sim.gmode === 3, added = [];
+  for (let dy = -radius; dy <= radius; dy++) for (let dx = -radius; dx <= radius; dx++) {
+    const d = Math.sqrt(dx * dx + dy * dy);
+    if (d > radius) continue;
+    const x = ((cx + dx) % N + N) % N, y = cy + dy;
+    if (y < 0 || y >= N) continue;
+    const k = y * N + x, nv = (1 - d / radius) * sim.brushRng();
+    if (g3) { if (nv > u[k]) added.push([k, nv - u[k]]); }
+    else u[k] = Math.max(u[k], nv);
+  }
+  if (g3) addParticles(sim, added);
+  sim.perturbed = true; sim.phiValid = false;
+}
+
+if (typeof module !== 'undefined') module.exports = { P, POT, enterG3, accelG3, stepG3, g3stats, addParticles, mulberry32, createSim, resetSim, applyL, applyG, applyExchange, applyG2, HPOT, solvePhi, ensurePhi, step, energy, observables, paint, RSORT, RBENCH, sortArray, useWasmRadiusSort };
+
+</script>
+<script>
+{
+  const N = P.N, cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+  const img = ctx.createImageData(N, N), px = new Uint32Array(img.data.buffer);
+  const $ = (id) => document.getElementById(id);
+  const MODES = ['G₀', 'G₁', 'G₂', 'G₃'];
+  let seed = 42, useL = false, useG = true, gmode = 2, paused = false, speed = 1, frame = 0;
+  let useK = true, useNu = false, omega = 0;
+  let rsNote = null; // resultado de «Medir ambos», hasta el siguiente cambio de backend
+  let sim, hist, schedule, lyap, registry = [], tracers = [], trails = [];
+  const hot = window.claude?.hot;
+
+  // Paleta: activo = hsl(180+120u, 80+20u %, 30+50u %) como el original; polvo = rampa a pizarra.
+  const LUT = new Uint32Array(256);
+  const hsl2rgb = (h, s, l) => { s /= 100; l /= 100; const k = (n) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+    const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)); return [f(0), f(8), f(4)].map((v) => Math.round(v * 255)); };
+  for (let i = 0; i < 256; i++) {
+    const v = i / 255; let r, g, b;
+    if (v <= 0.004) { r = 9; g = 10; b = 24; }
+    else if (v <= P.theta) { const q = 0.25 + 0.75 * v / P.theta; r = 9 + (86 - 9) * q; g = 10 + (100 - 10) * q; b = 24 + (143 - 24) * q; }
+    else [r, g, b] = hsl2rgb(180 + v * 120, 80 + v * 20, 30 + v * 50);
+    LUT[i] = (255 << 24) | (Math.round(b) << 16) | (Math.round(g) << 8) | Math.round(r);
+  }
+  const draw = () => {
+    const u = sim.u, g3 = sim.gmode === 3;
+    for (let k = 0; k < N * N; k++) { const v = g3 ? 1 - Math.exp(-u[k]) : u[k]; px[k] = LUT[v >= 1 ? 255 : (v * 255) | 0]; }
+    ctx.putImageData(img, 0, 0);
+    if (g3) {
+      ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 0.6; ctx.fillStyle = '#fff';
+      for (const tr of trails) { if (tr.length < 2) continue; ctx.beginPath(); ctx.moveTo(tr[0], tr[1]);
+        for (let i = 2; i < tr.length; i += 2) ctx.lineTo(tr[i], tr[i + 1]); ctx.stroke(); ctx.fillRect(tr[tr.length - 2] - 0.75, tr[tr.length - 1] - 0.75, 1.5, 1.5); }
+    }
+    if (sim.gmode === 2 && sim.phiMax !== sim.phiMin) {
+      const k = sim.phiArgMin, x = k % N + 0.5, y = Math.floor(k / N) + 0.5;
+      ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, 4, 0, 2 * Math.PI); ctx.stroke();
+    }
+  };
+
+  // Historia con muestreo adaptativo (cubre toda la corrida con ≤ 400 puntos)
+  const KEYS = ['t', 'M', 'A', 'E', 'B'];
+  const newHist = () => ({ t: [], M: [], A: [], E: [], B: [], stride: 1 });
+  const sample = () => {
+    if (sim.t % hist.stride) return;
+    const o = observables(sim); for (const key of KEYS) hist[key].push(o[key]);
+    if (hist.t.length > 400) { for (const key of KEYS) hist[key] = hist[key].filter((_, i) => i % 2 === 0); hist.stride *= 2; }
+  };
+
+  const fmtBig = (v) => Math.abs(v) >= 1e5 ? (v / 1e3).toFixed(0) + ' k' : v.toFixed(1);
+  const fmtPct = (v) => (v * 100).toFixed(1) + ' %', fmtB = (v) => (v >= 0 ? '+' : '') + v.toFixed(3);
+  const CH = { chE: ['E', '#00e5ff', fmtBig, false], chA: ['A', '#ff4fd8', fmtPct, true], chM: ['M', '#00e5ff', fmtBig, true], chB: ['B', '#ff4fd8', (v) => sim.gmode === 3 ? v.toFixed(2) : fmtB(v), false] };
+  const hover = {};
+  function chart(id) {
+    const [key, color, fmt, zero] = CH[id], ys = hist[key], s = $(id), W = s.clientWidth, H = s.clientHeight; if (!W || !H) return;
+    const L = 4, R = 4, T = 18, B = 18, n = ys.length;
+    let lo = zero ? 0 : Infinity, hi = zero ? 0 : -Infinity;
+    for (const y of ys) if (Number.isFinite(y)) { if (y < lo) lo = y; if (y > hi) hi = y; }
+    if (!Number.isFinite(lo)) { lo = 0; hi = 1; }
+    if (hi === lo) { hi += 1; lo -= zero ? 0 : 1; }
+    if (!zero) { const span = 0.01 * Math.max(Math.abs(lo), Math.abs(hi)); if (hi - lo < span) { const mid = (hi + lo) / 2; lo = mid - span / 2; hi = mid + span / 2; } }
+    const pad = (hi - lo) * 0.08; if (!zero) lo -= pad; hi += pad;
+    const X = (i) => L + (n > 1 ? i / (n - 1) : 0) * (W - L - R), Y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+    let d = '', pen = false;
+    ys.forEach((v, i) => { if (!Number.isFinite(v)) { pen = false; return; } d += (pen ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(v).toFixed(1); pen = true; });
+    const tEnd = hist.t[n - 1] ?? 0, last = ys[n - 1];
+    let h = `<line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" stroke="#2a2d5c"/>`
+      + `<text x="${L}" y="12">${Number.isFinite(last) ? 'ahora ' + fmt(last) : '—'}</text>`
+      + `<text x="${L}" y="${H - 2}">0</text><text x="${W - R}" y="${H - 2}" text-anchor="end">t = ${tEnd}</text>`
+      + `<path d="${d}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>`;
+    const hi2 = hover[id];
+    if (hi2 != null && n) { const i = Math.min(n - 1, hi2), x = X(i);
+      h += `<line x1="${x}" x2="${x}" y1="${T}" y2="${H - B}" stroke="#9aa3c7" stroke-dasharray="3 3"/>`;
+      if (Number.isFinite(ys[i])) h += `<circle cx="${x}" cy="${Y(ys[i])}" r="4" fill="${color}" stroke="#161838" stroke-width="2"/><text x="${W - R}" y="12" text-anchor="end">t ${hist.t[i]}: ${fmt(ys[i])}</text>`; }
+    s.innerHTML = h;
+  }
+  const drawCharts = () => { for (const id in CH) chart(id); };
+  const chartObs = new ResizeObserver(drawCharts);
+  for (const id in CH) {
+    const s = $(id); chartObs.observe(s);
+    s.addEventListener('pointermove', (e) => { const r = s.getBoundingClientRect(), n = hist.t.length; if (!n) return;
+      hover[id] = Math.max(0, Math.round((e.clientX - r.left - 4) / Math.max(1, r.width - 8) * (n - 1))); chart(id); });
+    s.addEventListener('pointerleave', () => { hover[id] = null; chart(id); });
+  }
+
+  function readouts() {
+    const o = observables(sim);
+    $('oT').textContent = o.t; $('oM').textContent = fmtBig(o.M); $('oA').textContent = fmtPct(o.A);
+    $('oD').textContent = fmtPct(o.D); $('oE').textContent = fmtBig(o.E); $('oB').textContent = sim.gmode === 3 ? o.B.toFixed(2) : fmtB(o.B);
+    const repro = !sim.perturbed;
+    $('stDot').style.background = repro ? 'var(--ok)' : 'var(--bad)';
+    $('stTxt').textContent = repro ? `Corrida reproducible: semilla ${sim.seed}${schedule.length > 1 ? ', con los cambios de operadores registrados' : ''}.`
+      : 'Corrida perturbada por el pincel: ya no se reproduce solo con la semilla.';
+    if (sim.gmode === 3) {
+      const nm = RSORT.name, ms = RBENCH[nm];
+      $('rsInfo').textContent = rsNote ?? `r½ con ${nm}` + (ms != null ? `: ${ms.toFixed(2)} ms por llamada (media móvil)` : '');
+      $('tRs').setAttribute('aria-pressed', String(RSORT.useWasm && !!RSORT.wasm));
+    }
+    const Ename = sim.gmode === 2 ? 'W' : 'E';
+    let txt, col;
+    if (sim.gmode === 3) {
+      if (!useG) { txt = 'G₃ en pausa: activa G para mover las partículas.'; col = 'var(--muted)'; }
+      else if (!lyap.n) { txt = useNu ? 'Fricción (G₃): H no debe subir nunca.' : 'Conservación (G₃): sin fricción, H debe mantenerse.'; col = 'var(--muted)'; }
+      else if (useNu) { txt = lyap.up ? `Fricción (G₃): H subió en ${lyap.up} de ${lyap.n} pasos.` : `Fricción (G₃): H no subió en ninguno de ${lyap.n} pasos.`; col = lyap.up ? 'var(--bad)' : 'var(--ok)'; }
+      else { txt = `Conservación (G₃): |ΔH|/|H₀| máx ${(lyap.dH * 100).toFixed(3)} %${lyap.L0 ? `, |ΔLz|/|Lz₀| máx ${(lyap.dL * 100).toFixed(1)} %` : ''} en ${lyap.n} pasos.`; col = lyap.dH < 0.005 ? 'var(--ok)' : 'var(--bad)'; }
+    }
+    else if (!lyap.n) { txt = `Prueba de Lyapunov: con L apagada, ${Ename} no debe subir nunca.`; col = 'var(--muted)'; }
+    else if (!lyap.up) { txt = `Prueba de Lyapunov (${MODES[sim.gmode]}): ${Ename} no subió en ninguno de ${lyap.n} pasos con L apagada.`; col = 'var(--ok)'; }
+    else { txt = `Prueba de Lyapunov (${MODES[sim.gmode]}): ${Ename} subió en ${lyap.up} de ${lyap.n} pasos.`; col = 'var(--bad)'; }
+    $('lyTxt').textContent = txt; $('lyDot').style.background = col;
+  }
+
+  const newLyap = () => { lyap = { n: 0, up: 0, dH: 0, dL: 0, H0: 0, L0: 0 };
+    if (sim.gmode === 3 && sim.part) { const g = g3stats(sim, false); lyap.H0 = g.H; lyap.L0 = Math.abs(g.Lz) > 1e-6 ? g.Lz : 0; } };
+  const initTracers = () => { tracers = []; trails = []; const n = sim.part ? sim.part.n : 0;
+    for (let k = 0; k < Math.min(10, n); k++) { tracers.push(Math.floor((k + 0.5) * n / Math.min(10, n))); trails.push([]); } };
+  const pushTrails = () => { if (sim.t % 4) return; const S = sim.part; tracers.forEach((j, i) => { const tr = trails[i]; tr.push(S.x[j], S.y[j]); if (tr.length > 600) tr.splice(0, 2); }); };
+  const syncFlags = () => { sim.useK = useK; sim.useNu = useNu; sim.omega = omega; };
+  function reset(random) {
+    sim.seed = seed >>> 0; sim.gmode = gmode; syncFlags(); resetSim(sim, random); hist = newHist();
+    schedule = [{ t: 0, L: useL, G: useG, mode: gmode, K: useK, nu: useNu, omega }]; newLyap(); initTracers();
+    sample(); draw(); readouts(); drawCharts();
+  }
+  function advance(k) {
+    if (sim.gmode === 3) {
+      if (!useG) return;
+      if (!tracers.length && sim.part.n) initTracers();
+      for (let i = 0; i < k; i++) {
+        const before = useNu ? g3stats(sim, false).H : 0;
+        step(sim, false, true); const g = g3stats(sim, false); lyap.n++;
+        if (useNu) { if (g.H > before + 1e-9 * Math.abs(before)) lyap.up++; }
+        else { if (lyap.H0) lyap.dH = Math.max(lyap.dH, Math.abs(g.H - lyap.H0) / Math.abs(lyap.H0)); if (lyap.L0) lyap.dL = Math.max(lyap.dL, Math.abs(g.Lz - lyap.L0) / Math.abs(lyap.L0)); }
+        pushTrails(); sample();
+      }
+      return;
+    }
+    if (!useL && !useG) return;
+    for (let i = 0; i < k; i++) {
+      if (!useL) { const e0 = energy(sim); step(sim, false, true); const e1 = energy(sim); lyap.n++; if (e1 > e0 + 1e-9 * Math.abs(e0)) lyap.up++; }
+      else step(sim, true, useG);
+      sample();
+    }
+  }
+  function logChange() {
+    const last = schedule[schedule.length - 1], entry = { L: useL, G: useG, mode: gmode, K: useK, nu: useNu, omega };
+    if (last.t === sim.t) Object.assign(last, entry); else schedule.push({ t: sim.t, ...entry });
+  }
+  const LABELS = [['Energía E', 'Flotación B', 'Energía potencial E(t)', 'Flotación B(t)'], ['Energía E', 'Flotación B', 'Energía potencial E(t)', 'Flotación B(t)'],
+    ['Energía W', 'Flotación B', 'Energía potencial W(t)', 'Flotación B(t)'], ['Energía total H', 'Radio r½', 'Energía total H(t)', 'Radio de media masa r½(t)']];
+  const setModeUI = () => { const [a, b, c, d] = LABELS[gmode]; $('lE').textContent = a; $('lB').textContent = b; $('hE').textContent = c; $('hB').textContent = d;
+    $('g3box').hidden = gmode !== 3; $('floor').style.display = gmode >= 2 ? 'none' : '';
+    $('tL').disabled = gmode === 3; $('tL').title = gmode === 3 ? 'En G₃ la masa vive en partículas; L actúa sobre la malla' : ''; };
+
+  function loop() {
+    if (!paused) { advance(speed); draw(); }
+    if (++frame % 6 === 0) { readouts(); drawCharts(); }
+    requestAnimationFrame(loop);
+  }
+
+  // Pincel
+  let painting = false;
+  const paintAt = (e) => { const r = cv.getBoundingClientRect();
+    const x = Math.floor((e.clientX - r.left) / r.width * N), y = Math.floor((e.clientY - r.top) / r.height * N);
+    if (x >= 0 && x < N && y >= 0 && y < N) { paint(sim, x, y, 4); draw(); readouts(); } };
+  cv.addEventListener('pointerdown', (e) => { painting = true; cv.setPointerCapture(e.pointerId); paintAt(e); });
+  cv.addEventListener('pointermove', (e) => { if (painting) paintAt(e); });
+  const stop = () => { painting = false; };
+  cv.addEventListener('pointerup', stop); cv.addEventListener('pointercancel', stop);
+
+  // Controles
+  $('tL').addEventListener('click', () => { useL = !useL; $('tL').setAttribute('aria-pressed', String(useL)); logChange(); readouts(); });
+  $('tG').addEventListener('click', () => { useG = !useG; $('tG').setAttribute('aria-pressed', String(useG)); logChange(); readouts(); });
+  $('gmode').addEventListener('change', (e) => {
+    const prev = sim.gmode; gmode = +e.target.value; sim.gmode = gmode; sim.phiValid = false; syncFlags();
+    if (gmode === 3 && prev !== 3) { enterG3(sim); initTracers(); if (speed === 1) { speed = 5; $('speed').value = '5'; } }
+    if (gmode !== 3) { sim.part = null; tracers = []; trails = []; }
+    newLyap(); hist.E = hist.E.map(() => NaN); hist.B = hist.B.map(() => NaN);
+    setModeUI(); logChange(); draw(); readouts(); drawCharts();
+  });
+  $('tK').addEventListener('click', () => { useK = !useK; $('tK').setAttribute('aria-pressed', String(useK)); syncFlags(); if (sim.part) accelG3(sim); newLyap(); logChange(); readouts(); });
+  $('tNu').addEventListener('click', () => { useNu = !useNu; $('tNu').setAttribute('aria-pressed', String(useNu)); syncFlags(); newLyap(); logChange(); readouts(); });
+  $('omega').addEventListener('change', (e) => { omega = +e.target.value; readSeed(); reset(true); });
+  $('pauseBtn').addEventListener('click', () => { paused = !paused; $('pauseBtn').textContent = paused ? 'Reanudar' : 'Pausar'; $('pauseBtn').setAttribute('aria-pressed', String(paused)); });
+  const stepBtn = (k) => () => { if (!paused) $('pauseBtn').click(); advance(k); draw(); readouts(); drawCharts(); };
+  $('s1').addEventListener('click', stepBtn(1)); $('s100').addEventListener('click', stepBtn(100));
+  $('speed').addEventListener('change', (e) => { speed = +e.target.value; });
+  const readSeed = () => { const v = parseInt($('seed').value, 10); seed = Number.isFinite(v) ? v >>> 0 : 42; $('seed').value = seed; };
+  $('resetBtn').addEventListener('click', () => { readSeed(); reset(true); });
+  $('seed').addEventListener('keydown', (e) => { if (e.key === 'Enter') { readSeed(); reset(true); } });
+  $('newSeed').addEventListener('click', () => { seed = (Math.random() * 2 ** 32) >>> 0; $('seed').value = seed; reset(true); });
+  $('clearBtn').addEventListener('click', () => { readSeed(); reset(false); });
+
+  // Registro hash-encadenado (JSON canónico + SHA-256), compatible con verify_registry en Python
+  const canon = (v) => {
+    if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']';
+    if (v && typeof v === 'object') return '{' + Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}';
+    if (typeof v === 'number' && !Number.isFinite(v)) throw new Error('NaN/Infinito no permitido');
+    return JSON.stringify(v);
+  };
+  const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const sha = async (data) => hex(await crypto.subtle.digest('SHA-256', typeof data === 'string' ? new TextEncoder().encode(data) : data));
+  const r4 = (x) => Math.round(x * 1e4) / 1e4;
+  const GENESIS = '0'.repeat(64);
+  const showReg = () => { $('regOut').textContent = registry.length ? registry.join('\n') : '(vacío)';
+    $('regInfo').textContent = registry.length ? `${registry.length} registro${registry.length > 1 ? 's' : ''} · último ${JSON.parse(registry[registry.length - 1]).record_hash.slice(0, 12)}` : '0 registros'; };
+
+  $('regBtn').addEventListener('click', async () => {
+    if (!window.crypto?.subtle) { $('regInfo').textContent = 'Este navegador no ofrece SHA-256 aquí.'; return; }
+    const o = observables(sim), g3 = sim.gmode === 3;
+    let stateBytes;
+    if (g3) { const S = sim.part, parts = ['x', 'y', 'vx', 'vy', 'm'].map((k) => new Uint8Array(S[k].buffer, 0, S.n * 8));
+      stateBytes = new Uint8Array(parts.reduce((a, b) => a + b.length, 0)); let off = 0; for (const b of parts) { stateBytes.set(b, off); off += b.length; } }
+    else stateBytes = new Uint8Array(sim.u.buffer.slice(0));
+    const content = { engine: 'motor-reaccion-sedimentacion', version: '1.2', seed: sim.seed, params: { ...P },
+      protocol: schedule.map((s) => ({ ...s })), t: sim.t, perturbed: sim.perturbed,
+      check: g3 ? (useNu ? { kind: 'friccion', steps: lyap.n, increases: lyap.up } : { kind: 'conservacion', steps: lyap.n, dH_max: r4(lyap.dH * 100), dLz_max: r4(lyap.dL * 100) })
+        : { kind: 'lyapunov', steps: lyap.n, increases: lyap.up },
+      observables: g3 ? { M: r4(o.M), A: r4(o.A), D: r4(o.D), H: r4(o.E), rh: r4(o.B), Lz: r4(o.Lz), particles: sim.part.n }
+        : { M: r4(o.M), A: r4(o.A), D: r4(o.D), ycm: r4(o.ycm), E: r4(o.E), B: r4(o.B) },
+      state_sha256: await sha(stateBytes) };
+    const prev = registry.length ? JSON.parse(registry[registry.length - 1]).record_hash : GENESIS;
+    const rec = { timestamp: new Date().toISOString(), content, content_hash: await sha(canon(content)), previous_hash: prev,
+      environment: { runtime: 'browser-js', userAgent: navigator.userAgent } };
+    rec.record_hash = await sha(prev + canon(rec));
+    registry.push(canon(rec)); showReg(); $('verOut').textContent = '';
+  });
+  $('verBtn').addEventListener('click', async () => {
+    let prev = GENESIS, ok = true, msg = '';
+    for (let i = 0; i < registry.length && ok; i++) {
+      const rec = JSON.parse(registry[i]), { record_hash, ...rest } = rec;
+      if (rec.previous_hash !== prev) { ok = false; msg = `enlace roto en la línea ${i + 1}`; }
+      else if (await sha(canon(rec.content)) !== rec.content_hash) { ok = false; msg = `content_hash no coincide en la línea ${i + 1}`; }
+      else if (await sha(prev + canon(rest)) !== record_hash) { ok = false; msg = `record_hash no coincide en la línea ${i + 1}`; }
+      prev = record_hash;
+    }
+    $('verOut').textContent = registry.length ? (ok ? `Cadena íntegra: ${registry.length} registros verificados.` : 'Falla: ' + msg) : 'No hay registros.';
+    $('verOut').style.color = ok ? 'var(--ok)' : 'var(--bad)';
+  });
+  $('copyBtn').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(registry.join('\n')); $('verOut').textContent = 'Copiado.'; }
+    catch { $('verOut').textContent = 'No se pudo copiar; selecciona el texto a mano.'; }
+  });
+
+  // nodesort: se carga en segundo plano desde el base64 embebido. Mientras tanto, y si falla, r½ usa Array.sort.
+  const rsBtn = $('tRs');
+  const wasmB64 = (document.getElementById('nodesort-wasm')?.textContent ?? '').replace(/\s+/g, '');
+  if (wasmB64 && window.WebAssembly) {
+    const bin = Uint8Array.from(atob(wasmB64), (c) => c.charCodeAt(0));
+    WebAssembly.instantiate(bin, {}).then(({ instance }) => { useWasmRadiusSort(instance.exports); rsBtn.disabled = false; rsBtn.setAttribute('aria-pressed', 'true'); rsBtn.title = 'Ordena r½ con nodesort (WASM) o con Array.sort; mismo resultado'; readouts(); })
+      .catch(() => { rsBtn.title = 'nodesort no cargó: r½ usa Array.sort'; });
+  } else rsBtn.title = 'este navegador no ofrece WebAssembly: r½ usa Array.sort';
+  rsBtn.addEventListener('click', () => { RSORT.useWasm = !RSORT.useWasm; rsNote = null; readouts(); });
+  $('rsMeasure').addEventListener('click', () => {
+    if (sim.gmode !== 3 || !sim.part) { $('rsInfo').textContent = 'Medir ambos: activa G₃ primero.'; return; }
+    const prev = RSORT.useWasm, out = [];
+    for (const useW of [false, true]) {
+      if (useW && !RSORT.wasm) continue;
+      RSORT.useWasm = useW; const reps = 30, t0 = performance.now();
+      for (let i = 0; i < reps; i++) g3stats(sim, true);
+      out.push(`${RSORT.name}: ${((performance.now() - t0) / reps).toFixed(2)} ms`);
+    }
+    RSORT.useWasm = prev;
+    rsNote = out.join(' · ') + ' por llamada (30 llamadas, mismo estado)';
+    $('rsInfo').textContent = rsNote;
+  });
+
+  hot?.snapshot?.(() => ({ seed, registry }));
+  const start = (data) => {
+    if (Number.isFinite(data?.seed)) { seed = data.seed >>> 0; $('seed').value = seed; }
+    if (Array.isArray(data?.registry)) registry = data.registry.filter((x) => typeof x === 'string');
+    $('gmode').value = String(gmode);
+    sim = createSim(seed, gmode); setModeUI(); reset(true); showReg(); requestAnimationFrame(loop);
+  };
+  hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
+}
+</script>
+</body>
+</html>

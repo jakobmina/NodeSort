@@ -19,6 +19,7 @@ static/shared library, plus tools that only consume the public API.
 | Sort engine | Choosing the strategy and running it; every allocation; the intact-on-failure guarantee. | `src/sort.c`, `src/radix_impl.h`, `src/sort.h` |
 | Thread layer | Threads, mutex, condition variable, barrier, CPU count over POSIX threads or Win32. | `src/thread.c` |
 | CLI (`nodesort` executable) | File formats, similarity scoring, user-facing messages and exit codes. | `tools/cli/` |
+| Browser build | A standalone sequential `.wasm` exposing one key-value entry point; no threads. | `examples/wasm/` |
 
 Dependencies point downward only. The benchmark, example, fuzzer and tests use the public API
 (the internal tests also link a fault-injection build, see Verification). The CLI uses the public
@@ -101,6 +102,19 @@ working. The header is the single source of the version: CMake parses it. While
 the version is 0.x, the SONAME is `0.<minor>` and the CMake package compatibility is
 `SameMinorVersion`.
 
+**Browser build decisions.** `examples/wasm/build.sh` compiles the three library sources with Emscripten
+into a standalone module with no imports (`threads = 1`, so the thread layer never creates a thread).
+- Sequential, not threaded: a threaded build needs SharedArrayBuffer and COOP/COEP headers, which GitHub
+  Pages cannot set. The sizes the demo sorts (about 3·10³ particles) stay below `seq_threshold` (2¹⁶), so
+  nodesort runs on one thread there anyway.
+- The module is embedded as base64 in the demo page, so the page stays a single file. The page falls back
+  to `Array.sort` when the module does not load, with the same result.
+- Radius of mass in the motor: its key is r² ≥ +0. Its bit pattern as `uint64` orders the same as its
+  numeric value, so `nodesort_kv_u64` sorts it exactly, carrying the masses as 8-byte values. No new API
+  is needed. Measured in Chromium: about 2.3 ms with `Array.sort`, about 0.2 ms with nodesort. The sort is
+  stable and the result is bit-identical, so the simulation's fingerprint does not change.
+- The bit copy of `double` arrays into WASM memory assumes a little-endian host, as every browser is.
+
 **CLI decisions.**
 - Files are `.npy` (own reader/writer: v1–3 headers; little-endian `f4 f8 i4 u4 u8`; C order) or
   raw little-endian binaries. Big-endian, Fortran-ordered, >2-D and truncated files fail with a
@@ -132,6 +146,9 @@ built against the installed library (find_package and pkg-config), packaging and
   k-th allocation or thread creation fail, for every k, and asserts the array (keys and values) is
   byte-identical afterwards.
 - A concurrency test sorts several arrays at once from separate host threads.
+- Motor demo (`tests/motor`, CI job `motor`): invariants of the page's simulation under Node, and the
+  bit-for-bit equality of the nodesort and `Array.sort` radius paths. `tests/motor/chrome-check.js` is a
+  manual check in headless Chrome: it reproduces the page's fingerprint procedure with both backends.
 - CLI end-to-end tests (`tests/cli`): a C fixture generator writes `.npy`/raw/invalid files; `sort`
   output is compared with the library byte for byte, and `top` with an independent brute force;
   error messages are checked by regex. They need no Python.
@@ -142,5 +159,7 @@ built against the installed library (find_package and pkg-config), packaging and
 - The fuzzer covers the single-array sorts only; key-value sorts rely on the property and
   fault-injection tests.
 - ThreadSanitizer needs `vm.mmap_rnd_bits=28` on recent Linux kernels to start.
+- The browser build is sequential. Its module is committed as base64 in `docs/motor/index.html`, and
+  rebuilding it needs Emscripten 3.1 or later; CI checks the page, not the build.
 - The original prototype lives unbuilt in `legacy/`; it is not maintained and keeps its known
   crashes.
